@@ -211,7 +211,7 @@ export async function createMap(container: HTMLElement, onBridge: (id: string) =
         name: s.name.replace(/\s*(Area |Volunteer |Community )?(Fire|EMS)\b.*$/i, '') || s.name,
       }))));
     },
-    show(view: { delay: Float32Array; bridge: Bridge; badge: string; usual: number[]; detour: number[]; home: [number, number] | null; frame: number[] }) {
+    show(view: { delay: Float32Array; bridge: Bridge; badge: string; usual: number[]; detour: number[]; home: [number, number] | null; frame: number[]; around: [number, number][] }) {
       const { bridge: b } = view;
       const found: { d: number; f: GeoJSON.Feature }[] = [];
       view.delay.forEach((d, h) => {
@@ -236,7 +236,7 @@ export async function createMap(container: HTMLElement, onBridge: (id: string) =
       // Frame the bridge, both routes and the homes once, so flipping does not move the map.
       if (framed === b.id) return;
       framed = b.id;
-      const pts: [number, number][] = [...view.frame.flatMap((e) => lineOf(county, e)), [b.lon, b.lat], ...(view.home ? [view.home] : [])];
+      const pts: [number, number][] = [...view.frame.flatMap((e) => lineOf(county, e)), [b.lon, b.lat], ...(view.home ? [view.home] : []), ...view.around];
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
       const room = 0.04;
       map.fitBounds([[Math.min(...xs) - room, Math.min(...ys) - room], [Math.max(...xs) + room, Math.max(...ys) + room]], { padding: padding(), maxZoom: 13, duration: 1100 });

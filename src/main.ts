@@ -151,7 +151,14 @@ function draw() {
     return (d >= 3 && was < 3) || (d >= 1 && was < 1) ? d : 0;
   });
 
+  // Frame every home the switch can change, so flipping does not move the map.
+  const around: [number, number][] = [];
+  r.delayB.forEach((d, h) => {
+    if (d >= 3 && r.delayA[h] < 3) around.push([county.homes[h * 5 + 2] / 1e5, county.homes[h * 5 + 3] / 1e5]);
+  });
+
   map.show({
+    around,
     delay: changed,
     bridge: b,
     badge: flipped ? (what ? String(WHAT_IF_TONS) : b.posting!.match(/\d+/g)!.pop()!) : '',
