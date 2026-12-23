@@ -28,6 +28,6 @@ Built in December 2026 from the routing and data code of Posted, our own earlier
 also being entered in the Smart Infrastructure & Urban Innovation Challenge.
 
 ## Links
-Live site: TODO
-Repository: TODO
+Live site: https://detour-ten-gamma.vercel.app
+Repository: https://github.com/suryabhattiprol/detour
 Video: TODO

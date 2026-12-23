@@ -6,6 +6,8 @@ Lower the limit on one rural bridge and see which homes a loaded fire truck now 
 to drive. Three steps, moved with the arrow keys: a what-if on a real bridge, a bridge that is already posted, and a
 ranking of which bridge would hurt most.
 
+**Try it: https://detour-ten-gamma.vercel.app**
+
 ## What it shows
 
 With a 20.4 ton water tender:
