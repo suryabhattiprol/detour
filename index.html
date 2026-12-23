@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detour</title>
+  <meta name="description" content="What a lower bridge limit does to the drive of a fire truck, home by home.">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body class="app">
+  <div id="map"></div>
+
+  <header class="bar">
+    <h1 class="word">Detour</h1>
+    <nav id="steps" aria-label="Steps">
+      <button type="button" data-step="0">What if</button>
+      <button type="button" data-step="1">Already real</button>
+      <button type="button" data-step="2">Which bridge</button>
+    </nav>
+    <button type="button" id="pick" class="chip truck">
+      <img id="pick-img" alt="">
+      <span><strong id="pick-name">Brule</strong><small id="pick-tons">20.4 tons</small></span>
+      <em>Change truck</em>
+    </button>
+  </header>
+
+  <aside class="panel">
+    <section>
+      <h2 id="title" aria-live="polite">Loading…</h2>
+      <p id="lead" class="sub"></p>
+
+      <div id="flip" class="flip" role="group" aria-label="Bridge limit">
+        <button type="button" id="state-a" aria-pressed="true"></button>
+        <button type="button" id="state-b" aria-pressed="false"></button>
+      </div>
+
+      <div id="answer" aria-live="polite">
+        <p class="big"><span id="number">0</span></p>
+        <p id="meaning"></p>
+        <p id="hardest" class="sub"></p>
+        <p id="note" class="sub small"></p>
+      </div>
+
+      <div id="ranking" hidden>
+        <div id="counties" class="counties" role="group" aria-label="County"></div>
+        <ol id="bridges"></ol>
+        <p id="rank-note" class="sub small"></p>
+      </div>
+
+      <a id="satellite" target="_blank" rel="noreferrer">See the bridge from above</a>
+    </section>
+    <div class="nav">
+      <button type="button" id="prev">&larr; Back</button>
+      <button type="button" id="next">Next &rarr;</button>
+    </div>
+    <footer>
+      <span id="source"></span>
+      <a href="./method.html">How this works</a>
+    </footer>
+  </aside>
+
+  <ul class="key">
+    <li><i class="k-sign">13</i>Limit in tons</li>
+    <li><i class="k-cut"></i>No route</li>
+    <li><i class="k-slow"></i>3+ minutes slower</li>
+    <li><i class="k-late"></i>1 to 3 minutes slower</li>
+    <li><i class="line-before"></i>Usual way</li>
+    <li><i class="line-after"></i>Detour</li>
+  </ul>
+
+  <dialog id="garage" aria-labelledby="g-name">
+    <div class="g-top">
+      <p>Choose the truck that is going</p>
+      <button type="button" id="g-close">Close</button>
+    </div>
+    <div class="g-stage">
+      <p id="g-name" class="g-name"></p>
+      <canvas id="stage" aria-label="Rotating model of the selected truck. Drag to turn it."></canvas>
+      <p id="stage-fail" hidden>This browser cannot draw 3D. You can still choose a truck below.</p>
+      <button type="button" id="g-prev" aria-label="Previous truck">&lsaquo;</button>
+      <button type="button" id="g-next" aria-label="Next truck">&rsaquo;</button>
+    </div>
+    <div class="g-info">
+      <p id="g-town"></p>
+      <dl>
+        <div><dt>tons loaded</dt><dd id="g-tons"></dd></div>
+        <div><dt>axles</dt><dd id="g-axles"></dd></div>
+      </dl>
+      <button type="button" id="g-use">Use this truck</button>
+      <a id="g-source" target="_blank" rel="noreferrer">Source for the weight</a>
+    </div>
+    <div id="strip" class="g-strip"></div>
+  </dialog>
+</body>
+</html>

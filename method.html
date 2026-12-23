@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detour: how it works and where it is weak</title>
+  <script type="module" src="/src/method.ts"></script>
+</head>
+<body class="prose">
+  <main>
+    <p><a href="./">Back to the map</a></p>
+    <h1>Method and limits</h1>
+    <h2>The question</h2>
+    <p>Bridge limits can drop. In July 2026 Elsmere, Kentucky cut one from 27 to 13 tons, and its fire chief said the department’s apparatus could not cross (<a href="https://www.fox19.com/2026/07/24/firefighter-fear-response-time-impacts-after-elsmere-bridge-has-weight-limit-slashed/">Fox19</a>). Detour asks what a lower limit on a given bridge would do to the drive of a fire truck, home by home. Elsmere is the reason for the question; it is not modelled here.</p>
+    <h2>Where the limits come from</h2>
+    <p>Four Wisconsin counties (Barron, Buffalo, Trempealeau, Vernon), using the state’s <a href="https://dotmaps.wi.gov/arcgis/rest/services/agohub/WEIGHT_RESTRICTED_BRIDGES/MapServer/0">list of weight restricted bridges</a>. Some are posted signs. Others are emergency-vehicle limits that appear in the state’s online map and may have no sign at the bridge. Wisconsin’s <a href="https://wisconsindot.gov/dtsdManuals/strct/policies/inspection/EV_Bridge_Weight_Limit_Bulletin.pdf">bulletin</a> says emergency operators should also follow standard gross weight signs.</p>
+    <h2>The calculation</h2>
+    <ol>
+      <li>Roads in and around each county come from OpenStreetMap and are joined into a graph.</li>
+      <li>Each restricted bridge is matched to the nearest road within 80 metres, preferring a matching road name.</li>
+      <li>A shortest-time search starts from every fire station at once.</li>
+      <li>It runs with no limits, then with the bridges too weak for the truck removed, in each of the two states you switch between. The difference is the delay.</li>
+      <li>The ranking posts each passable bridge at 13 tons, one at a time, and counts again.</li>
+    </ol>
+    <h2>What is assumed</h2>
+    <ul>
+      <li>The 13-ton limit is hypothetical. Nobody has proposed it for any bridge shown.</li>
+      <li>Speeds by road type, from 8 mph on tracks to 60 mph on motorways. They are not measured, and turnout time is not included. The ranges shown come from running them 0.8 and 1.25 times as fast.</li>
+      <li>A truck is over a sign when its gross weight exceeds the number. For emergency-vehicle limits, axle loads are estimated: 66% of gross on a single rear axle, or 70% on a tandem.</li>
+      <li>Truck weights are published “weight with water” figures for tenders built for other Wisconsin towns, from <a href="https://www.customfire.com/trucks/brules-tender-pumper/">CustomFIRE</a>. They are not the trucks these counties own. The 43-ton figure is the <a href="https://www.fhwa.dot.gov/bridge/loadrating/fast1410_qa.pdf">federal EV3 rating vehicle</a>.</li>
+    </ul>
+    <h2>Where it is weak</h2>
+    <ul>
+      <li>No fire department has checked any result. This is a planning screen, not dispatch advice.</li>
+      <li>“Homes” are residential building outlines over 800 square feet from FEMA USA Structures. Some are garages or sheds.</li>
+      <li>Which station covers which address, mutual aid rules and what each department owns are ignored.</li>
+      <li>Missing or wrong roads in OpenStreetMap can invent a detour or hide one. Routes have not been checked on the ground.</li>
+      <li>Bridge lists can lag behind the signs, and leave out spans under 20 feet.</li>
+    </ul>
+    <h2>Data and credits</h2>
+    <ul>
+      <li>Wisconsin Department of Transportation, which already publishes a map of these restricted bridges. Its data is provided <a href="https://wisconsindot.gov/Documents/doing-bus/gis/WisDOT-GIS-Data-Legal-062021.pdf">as is</a>.</li>
+      <li>Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. The road files here are a derived database under the same licence.</li>
+      <li><a href="https://carto.nationalmap.gov/arcgis/rest/services/structures/MapServer/51">USGS fire stations</a>, <a href="https://gis-fema.hub.arcgis.com/pages/usa-structures">FEMA USA Structures</a>, <a href="https://tigerweb.geo.census.gov/">US Census county boundaries</a>.</li>
+      <li>Background map: <a href="https://openfreemap.org/">OpenFreeMap</a>, © OpenMapTiles.</li>
+      <li>MapLibre GL JS, Three.js; Inter and Barlow typefaces.</li>
+    </ul>
+    <h2>Where it came from</h2>
+    <p>Detour was built in December 2026 from the routing and data code of Posted, an earlier project by the same author from the same month, which is also being entered in the Smart Infrastructure &amp; Urban Innovation Challenge. New in Detour: switching a bridge’s limit on and off, the drive drawn as it changes, the 13-ton ranking and the three-step screen.</p>
+    <h2>AI use</h2>
+    <p>The code, data processing and most of the text were written with Claude Code, an AI coding assistant, which also helped choose the idea. The routing is ordinary shortest-path search; no model predicts anything.</p>
+  </main>
+</body>
+</html>
