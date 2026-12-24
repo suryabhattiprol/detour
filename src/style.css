@@ -187,9 +187,9 @@ button { cursor: pointer; }
   .panel { order: 0; }
   .key { order: 1; }
   .bar { gap: 10px; padding: 10px 16px; }
-  .choose { order: 3; flex-basis: 100%; white-space: nowrap; }
+  .choose { order: 3; flex-basis: 100%; min-width: 0; white-space: nowrap; }
   .bar .word { margin-right: 0; }
-  .choose select { min-width: 0; }
+  .choose select { width: 0; min-width: 0; }
   .choose select { flex: 1; max-width: none; }
   .chip.truck { margin-left: auto; }
 }
