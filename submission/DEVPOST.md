@@ -1,4 +1,4 @@
-# Detour (DRAFT, not submitted)
+# Detour (submitted 2026-12-24; the live Devpost page is the source of truth)
 
 Track: Open. Sponsor / Special Prizes dropdown is under Additional Info.
 Tagline: Pick a county and a water truck. See who it can't reach, and the way in.
@@ -34,4 +34,4 @@ also being entered in the Smart Infrastructure & Urban Innovation Challenge.
 ## Links
 Live site: https://detour-ten-gamma.vercel.app
 Repository: https://github.com/suryabhattiprol/detour
-Video: TODO
+Video: https://youtu.be/hbsMDl7SRzg
