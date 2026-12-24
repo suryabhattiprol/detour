@@ -121,10 +121,6 @@ export async function createMap(container: HTMLElement, onBridge: (id: string) =
     paint: hasText ? { 'text-halo-color': '#fff', 'text-halo-width': 1.6, 'text-color': '#17181c' } : {},
   });
   map.addLayer({
-    id: 'bridges', type: 'symbol', source: 'bridges', minzoom: 7,
-    layout: { 'icon-image': ['get', 'icon'], 'symbol-sort-key': ['get', 'order'], 'icon-padding': 0 },
-  });
-  map.addLayer({
     id: 'homes-halo', minzoom: 7, type: 'circle', source: 'homes', filter: ['!=', ['get', 'kind'], 'late'],
     paint: { 'circle-color': '#d02a20', 'circle-opacity': 0.22, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, size(8), 14, size(12)] },
   });
@@ -135,6 +131,10 @@ export async function createMap(container: HTMLElement, onBridge: (id: string) =
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0, 12, 1],
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, size(2.6), 14, size(5)],
     },
+  });
+  map.addLayer({
+    id: 'bridges', type: 'symbol', source: 'bridges', minzoom: 7,
+    layout: { 'icon-image': ['get', 'icon'], 'symbol-sort-key': ['get', 'order'], 'icon-padding': 0 },
   });
   map.addLayer({ id: 'truck', type: 'circle', source: 'truck', paint: { 'circle-color': '#17181c', 'circle-radius': 7, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 
@@ -211,35 +211,44 @@ export async function createMap(container: HTMLElement, onBridge: (id: string) =
         name: s.name.replace(/\s*(Area |Volunteer |Community )?(Fire|EMS)\b.*$/i, '') || s.name,
       }))));
     },
-    show(view: { delay: Float32Array; bridge: Bridge; badge: string; usual: number[]; detour: number[]; home: [number, number] | null; frame: number[]; around: [number, number][] }) {
-      const { bridge: b } = view;
+    show(view: {
+      delay: Float32Array; marks: { bridge: Bridge; badge: string }[]; focus: Bridge | null;
+      usual: number[]; detour: number[]; home: [number, number] | null; around: [number, number][]; key: string;
+    }) {
+      // Homes spread out from the chosen bridge, or from the first one marked.
+      const b = view.focus ?? view.marks[0]?.bridge;
       const found: { d: number; f: GeoJSON.Feature }[] = [];
       view.delay.forEach((d, h) => {
         if (d < 1) return;
         const q = county.homes, lon = q[h * 5 + 2] / 1e5, lat = q[h * 5 + 3] / 1e5;
         found.push({
-          d: Math.hypot(lon - b.lon, lat - b.lat),
+          d: b ? Math.hypot(lon - b.lon, lat - b.lat) : 0,
           f: point(lon, lat, { kind: d === Infinity ? 'cut' : d >= 3 ? 'slow' : 'late', units: q[h * 5 + 4] }),
         });
       });
       found.sort((x, y) => x.d - y.d);
 
-      if (view.badge) {
-        const icon = `badge-${view.badge}`;
-        if (!map.hasImage(icon)) map.addImage(icon, badge(view.badge), { pixelRatio: 2 });
-        set('bridges', fc([point(b.lon, b.lat, { id: b.id, icon, order: 0 })]));
-      } else set('bridges', fc([point(b.lon, b.lat, { id: b.id, order: 0 })]));
-      set('focus', fc([point(b.lon, b.lat)]));
+      set('bridges', fc(view.marks.map(({ bridge, badge: text }) => {
+        const icon = text ? `badge-${text}` : '';
+        if (icon && !map.hasImage(icon)) map.addImage(icon, badge(text), { pixelRatio: 2 });
+        return point(bridge.lon, bridge.lat, { id: bridge.id, ...(icon && { icon }), order: bridge === view.focus ? 0 : 1 });
+      })));
+      set('focus', fc(view.focus ? [point(view.focus.lon, view.focus.lat)] : []));
       set('before', line(path(view.usual)));
       animate(found.map((x) => x.f), path(view.detour));
 
-      // Frame the bridge, both routes and the homes once, so flipping does not move the map.
-      if (framed === b.id) return;
-      framed = b.id;
-      const pts: [number, number][] = [...view.frame.flatMap((e) => lineOf(county, e)), [b.lon, b.lat], ...(view.home ? [view.home] : []), ...view.around];
+      // Each subject is framed once, so flipping a switch does not move the map.
+      if (framed === view.key) return;
+      framed = view.key;
+      const pts: [number, number][] = [
+        ...[...view.usual, ...view.detour].flatMap((e) => lineOf(county, e)),
+        ...view.marks.filter((m) => !view.focus || m.bridge === view.focus).map((m): [number, number] => [m.bridge.lon, m.bridge.lat]),
+        ...(view.home ? [view.home] : []), ...view.around,
+      ];
+      if (!pts.length) pts.push(...county.border.flat() as [number, number][]);
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-      const room = 0.04;
-      map.fitBounds([[Math.min(...xs) - room, Math.min(...ys) - room], [Math.max(...xs) + room, Math.max(...ys) + room]], { padding: padding(), maxZoom: 13, duration: 1100 });
+      const room = view.focus ? 0.006 : 0.04;
+      map.fitBounds([[Math.min(...xs) - room, Math.min(...ys) - room], [Math.max(...xs) + room, Math.max(...ys) + room]], { padding: padding(), maxZoom: 14, duration: 1100 });
     },
   };
 }

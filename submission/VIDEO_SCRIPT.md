@@ -1,21 +1,23 @@
 # Video script (about 90 seconds)
 
-[Step 1, switch on Today]
-"A fire truck full of water weighs over twenty tons. What if the limit on this bridge dropped to thirteen?"
+[Today, Vernon County]
+"Where there are no hydrants, firefighters drive their water to the fire. That truck weighs over twenty tons, and
+many small bridges are limited below that. In Vernon County, Wisconsin, thirty-three homes have no route for it that
+stays within the listed limits."
 
-[Press Posted at 13 tons and let the drive finish]
-"About three hundred and sixty more homes are now at least three minutes slower to reach. The worst hit goes from two
-and a half minutes to fifteen. This limit is hypothetical, but limits do drop: Elsmere, Kentucky did exactly this in
-July."
+[Click Glass Road]
+"Ten of them are behind one bridge limited to eight tons."
 
-[Right arrow. Switch the 10 ton sign on]
-"This one is already real. County Road F is posted at ten tons, and that sign adds forty-five homes. How many depends
-on how fast you assume the truck drives."
+[Print run card]
+"A department can print this and pin it up: which roads, which bridge, how heavy a truck may go."
 
-[Right arrow. Click two rows, then Barron]
-"And for any of four counties, Detour ranks which bridge would hurt most, including roads where homes are left with no
-route at all."
+[Close. Right arrow to Fix first]
+"A highway department can see which single repair gives the most homes their route back."
+
+[Right arrow. Press Posted at 13 tons]
+"And if a limit drops, as one did in Elsmere, Kentucky this July, you can see who waits. This posting is
+hypothetical: three hundred and sixty-one homes, at least three minutes slower."
 
 [Open How this works]
-"Speeds are estimates and no fire department has checked this. It is a planning screen built on public data, with help
-from an AI coding assistant, and it all runs in your browser."
+"These are estimates from public data, and no fire department has checked them. Built with help from an AI coding
+assistant. It all runs in your browser."

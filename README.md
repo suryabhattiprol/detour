@@ -1,24 +1,27 @@
 # Detour
 
-**What if this bridge were posted at 13 tons?**
-
-Lower the limit on one rural bridge and see which homes a loaded fire truck now reaches late, with the detour it has
-to drive. Three steps, moved with the arrow keys: a what-if on a real bridge, a bridge that is already posted, and a
-ranking of which bridge would hurt most.
+**Which homes can't a loaded fire water truck get to, and which bridge should be fixed first?**
 
 **Try it: https://detour-ten-gamma.vercel.app**
 
+Three steps, moved with the arrow keys:
+
+- **Today:** homes cut off or 3 or more minutes slower under the bridge limits listed now, the bridge behind each
+  group, the truck weight that may still go the usual way, and a printable run card for the station.
+- **Fix first:** which single repair would give the most homes their route or their minutes back.
+- **What if a limit drops?:** post one real bridge at 13 tons (hypothetical) and watch the detour.
+
 ## What it shows
 
-With a 20.4 ton water tender:
+With a 20.4 ton water tender, in Wisconsin:
 
-- **County Road U, Buffalo County, Wisconsin, posted at 13 tons (hypothetical):** 361 more homes are reached 3 or
-  more minutes late (352 to 378 across assumed speeds). The home with the largest added delay goes from 2.5 to 15.4
-  minutes.
-- **County Road F, Barron County, already posted at 10 tons:** 45 more homes are 3 or more minutes slower because of
-  that sign (8 to 49 across assumed speeds).
+- **Vernon County:** 33 homes have no route within the listed limits, and 5 more are 3 or more minutes slower. Ten of
+  them are behind an 8 ton bridge on Glass Road. Two other groups sit behind 20 ton signs, only just under the truck.
+- **Barron County:** 90 homes are 3 or more minutes slower (14 to 108 across assumed speeds).
+- **What if:** County Road U in Buffalo County posted at 13 tons makes 361 more homes 3 or more minutes slower
+  (352 to 378).
 
-These come from assumed travel speeds and no fire department has confirmed them.
+These come from public data and assumed travel speeds. No fire department has confirmed them.
 
 ## Run it
 
@@ -37,16 +40,17 @@ Rebuild the data (downloads go to a folder outside the repository):
 ## How it works
 
 `pipeline/bake.py` joins OpenStreetMap roads into a graph and places bridges, fire stations and homes on it.
-`src/engine.ts` runs a shortest-time search from all stations at once, and `src/scenario.ts` compares two states of
-one bridge. Everything runs in your browser. There is no server and no model.
+`src/engine.ts` runs a shortest-time search from all stations at once, `src/report.ts` builds the two lists and
+`src/scenario.ts` handles the what-if. Everything runs in your browser. There is no server and no model.
 
 Assumptions and weak points are on the [method page](method.html).
 
 ## Where it came from
 
 Built in December 2026 from the routing and data code of Posted, an earlier project by the same author from the same
-month, which is also being entered in the Smart Infrastructure & Urban Innovation Challenge. New in Detour: the limit
-switch, the drive drawn as it changes, the 13 ton ranking and the three step screen.
+month, which is also being entered in the Smart Infrastructure & Urban Innovation Challenge. The repair ranking comes
+from Posted. New in Detour: affected homes listed by bridge, the weight each way is open to, the run card, the
+lower-limit what-if and the new screen.
 
 ## Credits
 

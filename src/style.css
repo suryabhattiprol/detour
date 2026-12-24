@@ -153,21 +153,22 @@ button { cursor: pointer; }
 #meaning { margin-top: 2px; font-size: 16px; font-weight: 600; line-height: 1.35; }
 #hardest { margin-top: 10px; font-size: 14px; }
 #note { margin: 8px 0 0; }
-#satellite { display: inline-block; margin-top: 8px; font-size: 13px; }
-#ranking { margin-bottom: 4px; }
-.counties { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
+#card-open { padding: 8px 14px; border: 0; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 600; font-size: 13.5px; }
+#satellite { font-size: 13px; }
+.counties { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 12px; }
 .counties button { padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13px; }
 .counties button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: #fff; }
 #bridges { list-style: none; margin: 0 -10px; padding: 0; }
-#bridges button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 14px; }
+#bridges { margin-top: 12px; }
+#bridges button { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 14px; line-height: 1.35; }
 #bridges button:hover, #bridges button[aria-current='true'] { background: #f1f2f5; }
-#bridges span { font-size: 13px; white-space: nowrap; }
-#bridges .bad { color: var(--cut); }
-#bridges .warn { color: var(--late); }
-#rank-note { margin: 6px 0 0; }
-/* The third step is the list itself: each row carries its own number. */
-.panel:has(#ranking:not([hidden])) :is(.flip, #answer) { display: none; }
-#ranking { margin-top: 18px; }
+#bridges :is(strong, span, small) { display: block; }
+#bridges span { font-weight: 550; }
+#bridges small { color: var(--sub); font-size: 12.5px; }
+#bridges .bad { color: #7a0f0a; }
+#bridges .warn { color: var(--cut); }
+#bridges .good { color: #1d6b3a; }
 .nav { display: flex; gap: 10px; padding: 4px 28px 10px; }
 .nav button { flex: 1; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-weight: 600; }
 .nav button:disabled { opacity: .35; cursor: default; }
@@ -182,7 +183,7 @@ button { cursor: pointer; }
 @media (min-width: 761px) { .panel footer { padding: 10px 28px; } }
 
 /* Nothing to flip or count until the first county has loaded. */
-.panel:not(.ready) :is(#flip, #answer, #satellite) { visibility: hidden; }
+.panel:not(.ready) :is(#flip, #answer, #bridges, .actions) { visibility: hidden; }
 
 /* On a phone the question and the switch sit under the map, ahead of the legend. */
 @media (max-width: 760px) {
@@ -193,3 +194,40 @@ button { cursor: pointer; }
   .bar h1.word { flex-basis: auto; }
   .chip.truck { margin-left: auto; }
 }
+
+#steps .aside { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+#steps .aside[aria-current='true'] { text-decoration: none; }
+
+/* The run card: a page to pin up in the station. */
+#sheet { position: fixed; inset: 0; z-index: 10; overflow: auto; background: #fff; padding: 20px; }
+#sheet article { max-width: 780px; margin: 0 auto; }
+#sheet h2 { font: 700 32px/1.1 'Barlow Condensed', sans-serif; }
+#sheet table { width: 100%; margin: 18px 0; border-collapse: collapse; font-size: 13px; line-height: 1.4; }
+#sheet th, #sheet td { padding: 8px 10px 8px 0; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
+#sheet td small { display: block; color: var(--sub); }
+#sheet-foot { font-size: 12.5px; }
+.sheet-bar { display: flex; justify-content: flex-end; gap: 8px; max-width: 780px; margin: 0 auto 8px; }
+.sheet-bar button { padding: 7px 16px; border: 1px solid var(--ink); border-radius: 8px; background: #fff; font-weight: 600; }
+@media print {
+  .app { display: block; height: auto; overflow: visible; }
+  .app > :not(#sheet) { display: none !important; }
+  #sheet { position: static; overflow: visible; padding: 0; }
+  .sheet-bar { display: none; }
+  #sheet tr { break-inside: avoid; }
+}
+
+/* The list steps: a smaller count, so the rows are what you read. */
+.panel:is([data-step='0'], [data-step='1']) section { padding-bottom: 0; }
+.panel:is([data-step='0'], [data-step='1']) h2 { font-size: 19px; }
+.panel:is([data-step='0'], [data-step='1']) .counties { margin: 10px 0 8px; }
+.panel[data-step='0'] .big { font-size: 52px; }
+.panel[data-step='0'] #meaning { font-size: 14px; }
+.panel[data-step='0'] #hardest:empty { display: none; }
+.panel:is([data-step='0'], [data-step='1']) #bridges { margin-top: 6px; }
+.panel:is([data-step='0'], [data-step='1']) .actions { position: sticky; bottom: 0; margin-top: 4px; padding: 8px 0; background: #fff; }
+.panel[data-step='0'] #answer { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
+.panel[data-step='0'] #meaning { margin: 0; }
+.panel[data-step='0'] #hardest { grid-column: 1 / -1; }
+.panel:is([data-step='0'], [data-step='1']) #lead { font-size: 13.5px; margin-top: 8px; }
+.panel:is([data-step='0'], [data-step='1']) #bridges button { padding: 7px 10px; }
+.panel:is([data-step='0'], [data-step='1']) .counties button { padding: 4px 10px; }

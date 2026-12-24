@@ -1,10 +1,13 @@
 // Routing off the main thread so the map stays responsive.
 import { buildGraph, dijkstra, homeTimes, type County, type Graph, type Truck } from './engine.ts';
-import { rank, scenario, type Variant } from './scenario.ts';
+import { fixFirst, today } from './report.ts';
+import { scenario } from './scenario.ts';
 
-export type Ask =
-  | { kind: 'scenario'; seq: number; county: County; truck: Truck; id: string; variant: Variant }
-  | { kind: 'rank'; seq: number; county: County; truck: Truck };
+export type Ask = { seq: number; county: County; truck: Truck } & (
+  | { kind: 'today' }
+  | { kind: 'fix' }
+  | { kind: 'scenario'; id: string }
+);
 
 const graphs = new Map<string, { g: Graph; base: Float64Array }>();
 const none = new Set<number>();
@@ -22,9 +25,8 @@ function graph(county: County) {
 self.onmessage = (event: MessageEvent<Ask>) => {
   const ask = event.data;
   const { g, base } = graph(ask.county);
-  if (ask.kind === 'scenario') {
-    self.postMessage({ kind: 'scenario', seq: ask.seq, result: scenario(g, base, ask.truck, ask.id, ask.variant) });
-  } else {
-    self.postMessage({ kind: 'rank', seq: ask.seq, result: rank(g, base, ask.truck) });
-  }
+  const result = ask.kind === 'today' ? today(g, base, ask.truck)
+    : ask.kind === 'fix' ? fixFirst(g, base, ask.truck)
+    : scenario(g, base, ask.truck, ask.id);
+  self.postMessage({ kind: ask.kind, seq: ask.seq, result });
 };

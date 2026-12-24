@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Detour</title>
-  <meta name="description" content="What a lower bridge limit does to the drive of a fire truck, home by home.">
+  <meta name="description" content="Where bridge limits keep a loaded fire water truck from reaching homes, and which repair would help most.">
   <script type="module" src="/src/main.ts"></script>
 </head>
 <body class="app">
@@ -13,9 +13,9 @@
   <header class="bar">
     <h1 class="word">Detour</h1>
     <nav id="steps" aria-label="Steps">
-      <button type="button" data-step="0">What if</button>
-      <button type="button" data-step="1">Already real</button>
-      <button type="button" data-step="2">Which bridge</button>
+      <button type="button" data-step="0">Today</button>
+      <button type="button" data-step="1">Fix first</button>
+      <button type="button" data-step="2" class="aside">What if a limit drops?</button>
     </nav>
     <button type="button" id="pick" class="chip truck">
       <img id="pick-img" alt="">
@@ -28,6 +28,7 @@
     <section>
       <h2 id="title" aria-live="polite">Loading…</h2>
       <p id="lead" class="sub"></p>
+      <div id="counties" class="counties" role="group" aria-label="County"></div>
 
       <div id="flip" class="flip" role="group" aria-label="Bridge limit">
         <button type="button" id="state-a" aria-pressed="true"></button>
@@ -38,16 +39,14 @@
         <p class="big"><span id="number">0</span></p>
         <p id="meaning"></p>
         <p id="hardest" class="sub"></p>
-        <p id="note" class="sub small"></p>
       </div>
 
-      <div id="ranking" hidden>
-        <div id="counties" class="counties" role="group" aria-label="County"></div>
-        <ol id="bridges"></ol>
-        <p id="rank-note" class="sub small"></p>
+      <ol id="bridges"></ol>
+      <p id="note" class="sub small"></p>
+      <div class="actions">
+        <button type="button" id="card-open">Print run card</button>
+        <a id="satellite" target="_blank" rel="noreferrer">See the bridge from above</a>
       </div>
-
-      <a id="satellite" target="_blank" rel="noreferrer">See the bridge from above</a>
     </section>
     <div class="nav">
       <button type="button" id="prev">&larr; Back</button>
@@ -67,6 +66,22 @@
     <li><i class="line-before"></i>Usual way</li>
     <li><i class="line-after"></i>Detour</li>
   </ul>
+
+  <div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-bar">
+      <button type="button" id="card-print">Print</button>
+      <button type="button" id="card-close">Close</button>
+    </div>
+    <article>
+      <h2 id="sheet-title"></h2>
+      <p id="sheet-sub"></p>
+      <table>
+        <thead><tr><th>Limited bridge</th><th>Homes behind it</th><th>Usual way open to</th><th>Home streets</th></tr></thead>
+        <tbody id="sheet-rows"></tbody>
+      </table>
+      <p id="sheet-foot"></p>
+    </article>
+  </div>
 
   <dialog id="garage" aria-labelledby="g-name">
     <div class="g-top">
