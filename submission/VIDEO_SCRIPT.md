@@ -1,6 +1,6 @@
 # Video script (about 80 seconds)
 
-[Vernon County, Brule truck]
+[Truck picker opens. Press Use this truck; Vernon County]
 "Where there are no hydrants, firefighters drive their water to the fire. That truck weighs over twenty tons, and many
 small bridges are limited below that. Pick your county and your truck. In Vernon County, Wisconsin, thirty-three homes
 have no legal way in."

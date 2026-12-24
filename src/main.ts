@@ -312,3 +312,5 @@ try {
   throw new Error('county list missing');
 }
 useTruck(spec);
+// Which truck is going changes every answer, so ask that first. The map loads behind it.
+garage.open(spec);
