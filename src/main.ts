@@ -8,33 +8,40 @@ import { truckFrom, type Bridge, type County, type Truck } from './engine.ts';
 import { applyTheme, createGarage } from './garage.ts';
 import { createMap } from './map.ts';
 import { bridgeName, title } from './names.ts';
-import { maxTons, type Fix, type Row, type Today, type View } from './report.ts';
-import { WHAT_IF_TONS, type Scenario } from './scenario.ts';
+import { maxTons, type Area, type Fix, type Leg, type Report, type Way } from './report.ts';
 import { TRUCKS, type TruckSpec } from './trucks.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+const STATES: Record<string, string> = {
+  AL: 'Alabama', AZ: 'Arizona', CA: 'California', CO: 'Colorado', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia',
+  IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KY: 'Kentucky', LA: 'Louisiana', MD: 'Maryland', MA: 'Massachusetts',
+  MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', NE: 'Nebraska', NV: 'Nevada', NM: 'New Mexico',
+  NY: 'New York', NC: 'North Carolina', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', TN: 'Tennessee',
+  TX: 'Texas', UT: 'Utah', VA: 'Virginia', WA: 'Washington', WI: 'Wisconsin',
+};
+type Place = { fips: string; label: string; state: string; results: Record<string, [number, number]> };
 const num = (n: number) => n.toLocaleString('en-US');
 const homes = (n: number) => `${num(n)} ${n === 1 ? 'home' : 'homes'}`;
-const COUNTIES: [string, string][] = [['55123', 'Vernon'], ['55005', 'Barron'], ['55121', 'Trempealeau'], ['55011', 'Buffalo']];
-// The hypothetical on the third step. scripts/check.ts holds its numbers.
-const WHAT_IF = { fips: '55011', id: 'B060033' };
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') => {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
 
+let places: Place[] = [];
+let fips = '55123'; // Vernon County, Wisconsin, shows the problem clearly
 let spec: TruckSpec = TRUCKS[0];
 let truck: Truck = truckFrom(spec.tons, spec.rear === 2);
-let step = 0;
-let flipped = false;
-let home = COUNTIES[0][0]; // county shown on the first two steps
 let county: County;
-let result: Scenario | null = null;
-let report: Today | null = null;
-let fixes: Fix[] | null = null;
-let picked = ''; // bridge chosen in the list
+let found: Report | null = null;
+let picked = ''; // bridge of the chosen area
 let seq = 0;
 const cache = new Map<string, Promise<County>>();
 
-async function read(fips: string): Promise<County> {
-  const res = await fetch(`./data/${fips}.json.gz`);
+async function read(id: string): Promise<County> {
+  const res = await fetch(`./data/${id}.json.gz`);
   if (!res.ok) throw new Error(`error ${res.status}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   // Some hosts unpack .gz files on the way and some do not.
@@ -42,252 +49,179 @@ async function read(fips: string): Promise<County> {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
-function load(fips: string) {
-  let got = cache.get(fips);
+function load(id: string) {
+  let got = cache.get(id);
   if (!got) {
-    got = read(fips);
-    cache.set(fips, got);
-    got.catch(() => cache.delete(fips));
+    got = read(id);
+    cache.set(id, got);
+    got.catch(() => cache.delete(id));
   }
   return got;
 }
 
-const map = await createMap($('map'), (id) => {
-  if (step !== 2 && rows().some((r) => r.id === id)) pick(id);
-});
+const map = await createMap($('map'), (id) => pick(id));
 
-const find = (id: string) => county.bridges.find((b) => b.id === id)!;
+const bridge = (id: string) => county.bridges.find((b) => b.id === id)!;
 const where = (b: Bridge) => `${bridgeName(b)} over ${title(b.under) || 'water'}`;
-const satellite = (b: Bridge) => `https://www.google.com/maps/@?api=1&map_action=map&center=${b.lat},${b.lon}&zoom=18&basemap=satellite`;
+const fullName = () => `${county.label ?? `${county.name} County`}, ${county.state}`;
 const sign = (b: Bridge) => (b.posting === null ? '!' : b.posting.includes('CLOSED') ? '×' : String(maxTons(b, truck)));
-const truckName = () => `${spec.name} truck (${spec.tons} tons)`;
-const openTo = (tons: number) => (tons > 0 ? `Usual way open to trucks up to ${tons} tons` : 'Bridge closed to all trucks');
-const rows = (): (Row | Fix)[] => (step === 0 ? report?.rows : fixes) ?? [];
+const truckName = () => (spec.id === 'own' ? `your ${spec.tons} ton truck` : `the ${spec.name} truck (${spec.tons} tons)`);
+const limit = (b: Bridge) => {
+  const tons = maxTons(b, truck);
+  if (tons <= 0) return 'Bridge closed';
+  return `${b.estimated ? 'About ' : ''}${tons} ton limit${b.estimated ? ' (estimate)' : ''}`;
+};
+const source = () => (county.source === 'wisdot'
+  ? `Wisconsin’s restricted bridge list, retrieved ${county.retrieved}`
+  : `Limits estimated from federal bridge records, retrieved ${county.retrieved}. Check the signs.`);
+const counts = (a: Area) => [a.cut && `${homes(a.cut)} with no legal way`, a.late && `${homes(a.late)} up to ${Math.max(3, Math.round(a.alternate.minutes - a.usual.minutes))} minutes slower`]
+  .filter(Boolean).join(', ');
+const minutesText = (a: Area) => (a.cut ? `${homes(a.cut)} with no legal way${a.late ? `, ${num(a.late)} more slower` : ''}` : `${homes(a.late)} slower`);
+/** Feet for short hops, miles beyond that. */
+const distance = (m: number) => (m < 300 ? `${num(Math.max(10, Math.round((m * 3.281) / 10) * 10))} ft` : `${(m / 1609.34).toFixed(1)} mi`);
+const shortfall = ([lo, hi]: [number, number]) => (distance(lo) === distance(hi) ? distance(hi) : `${distance(lo)} to ${distance(hi)}`);
+const total = (legs: Leg[]) => legs.reduce((n, l) => n + l.metres, 0);
 
-function effect(r: Row): string {
-  const slow = `up to ${Math.max(1, Math.round(r.worst))} more minutes`;
-  if (r.cut && r.late) return `${homes(r.cut)} with no route, ${num(r.late)} more slower`;
-  return r.cut ? `${homes(r.cut)} with no route` : `${homes(r.late)}, ${slow}`;
-}
-
-/** Loads the county and asks the worker for whatever this step shows. */
 async function refresh() {
   const mine = ++seq;
-  const fips = step === 2 ? WHAT_IF.fips : home;
-  result = report = fixes = null;
+  found = null;
   picked = '';
-  $('bridges').replaceChildren();
-  $('note').textContent = '';
-  $('satellite').hidden = step !== 2;
-  $('card-open').hidden = true;
-  $('answer').setAttribute('aria-busy', 'true');
-  if (step !== 2) $('number').textContent = '…';
-  if (step !== 2) $('meaning').textContent = $('hardest').textContent = '';
-  for (const el of $('counties').querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.dataset.fips === home));
+  $('panel').classList.add('busy');
+  $('title').textContent = 'Working it out…';
+  $('lead').textContent = '';
+  $('areas').replaceChildren();
+  $('detail').hidden = true;
+  $('overview').hidden = false;
+  $('actions').hidden = true;
+  $('fixes').hidden = true;
   let data: County;
   try {
     data = await load(fips);
   } catch (err) {
     if (mine !== seq) return;
-    $('title').textContent = 'The county data did not load.';
-    $('lead').textContent = `Reload the page to try again (${(err as Error).message}).`;
+    $('title').textContent = 'That county did not load.';
+    $('lead').textContent = `Choose it again (${(err as Error).message}).`;
     return;
   }
   if (mine !== seq) return;
-  if (county !== data) {
-    county = data;
-    map.setCounty(data);
-    $('source').textContent = `Wisconsin’s restricted bridge list, retrieved ${data.retrieved}`;
-  }
-  heading();
-  const ask = { seq: mine, county, truck };
-  if (step === 0) worker.postMessage({ ...ask, kind: 'today' });
-  else if (step === 1) worker.postMessage({ ...ask, kind: 'fix' });
-  else worker.postMessage({ ...ask, kind: 'scenario', id: WHAT_IF.id });
+  county = data;
+  map.setCounty(data);
+  $('source').textContent = source();
+  worker.postMessage({ seq: mine, county, truck, kind: 'report' });
 }
 
-function heading() {
-  if (step === 0) {
-    $('title').textContent = 'Where can’t the water truck get through?';
-    $('lead').textContent = `${county.name} County homes the ${truckName()} cannot reach, or reaches 3+ minutes later, under today’s bridge limits.`;
-  } else if (step === 1) {
-    $('title').textContent = 'Which bridge should be repaired first?';
-    $('lead').textContent = `${county.name} County, ${truckName()}. Each bridge repaired on its own, with every other limit still in place.`;
-  } else {
-    const b = find(WHAT_IF.id);
-    $('title').textContent = `What if this bridge were posted at ${WHAT_IF_TONS} tons?`;
-    $('lead').textContent = `${where(b)}, ${county.name} County. A hypothetical: nobody has proposed this limit.`;
-    $('state-a').textContent = 'Today';
-    $('state-b').textContent = `Posted at ${WHAT_IF_TONS} tons`;
-    $<HTMLAnchorElement>('satellite').href = satellite(b);
-  }
+function areaMarks() {
+  return (found?.areas ?? []).map((a) => {
+    const b = bridge(a.id);
+    return {
+      id: a.id,
+      homes: a.homes.map((h): [number, number] => [county.homes[h * 5 + 2] / 1e5, county.homes[h * 5 + 3] / 1e5]),
+      cut: a.cut > 0,
+      at: [b.lon, b.lat] as [number, number],
+      badge: sign(b),
+      label: `${bridgeName(b)}: ${homes(a.cut || a.late)}`,
+    };
+  });
 }
 
-function row(r: Row | Fix): HTMLLIElement {
-  const b = find(r.id);
-  const item = document.createElement('li');
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.dataset.id = r.id;
-  const name = document.createElement('strong');
-  name.textContent = where(b);
-  const what = document.createElement('span');
-  const why = document.createElement('small');
-  if ('upTo' in r) {
-    what.textContent = effect(r);
-    what.className = r.cut ? 'bad' : 'warn';
-    why.textContent = `${openTo(r.upTo)}.`;
-  } else {
-    what.textContent = r.reconnected ? `${homes(r.reconnected)} get a route back` : `${homes(r.fewerLate)} no longer 3+ minutes slower`;
-    what.className = 'good';
-    why.textContent = `Limit now: ${maxTons(b, truck) > 0 ? `${maxTons(b, truck)} tons` : 'closed'}.`;
-  }
-  button.append(name, what, why);
-  button.addEventListener('click', () => pick(r.id === picked ? '' : r.id));
-  item.append(button);
-  return item;
+function overview() {
+  const r = found!;
+  const n = r.cut + r.late;
+  $('title').textContent = r.cut
+    ? `${homes(r.cut)} the truck cannot legally reach`
+    : n ? `${homes(r.late)} reached late` : 'Nothing is cut off';
+  $('lead').textContent = n
+    ? `${fullName()}, for ${truckName()}.${r.cut && r.late ? ` Another ${num(r.late)} are 3 or more minutes slower.` : ''} Pick an area for the other way in.`
+    : `No home in ${fullName()} is cut off or 3 or more minutes slower for ${truckName()}. Try a heavier truck or another county.`;
+  $('areas').replaceChildren(...r.areas.map((a) => {
+    const b = bridge(a.id);
+    const button = el('button');
+    button.type = 'button';
+    button.append(el('strong', where(b)), el('span', minutesText(a), a.cut ? 'bad' : 'warn'), el('small', limit(b)));
+    button.addEventListener('click', () => pick(a.id));
+    const item = el('li');
+    item.append(button);
+    return item;
+  }));
+  $('actions').hidden = !n;
 }
 
-/** One bridge from the list with its routes, or with no id the whole county. */
+function steps(way: Way) {
+  const list = el('ol', '', 'legs');
+  list.append(el('li', `Leave ${way.station}`, 'start'));
+  for (const leg of way.legs) {
+    const li = el('li', leg.road);
+    li.append(el('span', distance(leg.metres)));
+    list.append(li);
+  }
+  return list;
+}
+
+function detail(a: Area) {
+  const b = bridge(a.id);
+  $('d-name').textContent = where(b);
+  $('d-limit').textContent = `${limit(b)}. ${a.upTo > 0 ? `A truck of ${a.upTo} tons or less can take the usual way.` : 'No truck can take the usual way.'}`;
+  $('d-count').textContent = counts(a);
+  $('d-count').className = a.cut ? 'bad' : 'warn';
+  const alt = a.alternate;
+  $('d-alt-title').textContent = a.cut ? 'As far as you can legally go' : 'Alternate way';
+  $('d-alt-time').textContent = `${alt.minutes.toFixed(0)} min, ${distance(total(alt.legs))}`;
+  $('d-alt-note').textContent = a.cut && a.short
+    ? `There is no legal road in. Stop here: the homes are ${shortfall(a.short)} further by road, for hose or a lighter truck.`
+    : `The usual way takes ${a.usual.minutes.toFixed(0)} min over the limited bridge.`;
+  $('d-steps').replaceChildren(steps(alt));
+  $('d-streets').textContent = a.roads.length ? `Homes on ${a.roads.slice(0, 8).join(', ')}${a.roads.length > 8 ? ` and ${a.roads.length - 8} more` : ''}.` : '';
+  $<HTMLAnchorElement>('satellite').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${b.lat},${b.lon}&zoom=18&basemap=satellite`;
+}
+
+/** One area with its routes, or with no id the whole county. */
 function pick(id: string) {
-  picked = id;
-  const all = rows(), chosen: View | undefined = all.find((r) => r.id === id);
-  for (const el of $('bridges').querySelectorAll('button')) {
-    el.setAttribute('aria-current', String(el.dataset.id === id));
-    if (el.dataset.id === id) el.scrollIntoView({ block: 'nearest' });
-  }
-  $('satellite').hidden = !chosen;
-  if (chosen) $<HTMLAnchorElement>('satellite').href = satellite(find(id));
-
-  const delay = new Float32Array(county.homes.length / 5);
-  const around: [number, number][] = [];
-  for (const r of chosen ? [chosen] : all) {
-    r.homes.forEach((h, i) => {
-      delay[h] = r.delay[i];
-      around.push([county.homes[h * 5 + 2] / 1e5, county.homes[h * 5 + 3] / 1e5]);
-    });
-  }
-  map.show({
-    delay,
-    marks: all.map((r) => ({ bridge: find(r.id), badge: sign(find(r.id)) })),
-    focus: chosen ? find(id) : null,
-    usual: chosen?.usual ?? [],
-    detour: chosen?.detour ?? [],
-    home: chosen?.home ?? null,
-    around,
-    key: `${step} ${county.fips} ${spec.id} ${id}`,
-  });
+  const a = found?.areas.find((x) => x.id === id);
+  picked = a ? id : '';
+  $('overview').hidden = Boolean(a);
+  $('detail').hidden = !a;
+  if (a) detail(a);
+  $('scroll').scrollTop = 0;
+  map.show(areaMarks(), a ? { id, usual: a.usual.edges, alternate: a.alternate.edges } : null);
 }
 
-function showList() {
-  const all = rows();
-  document.querySelector('.panel')!.classList.add('ready');
-  $('bridges').replaceChildren(...all.map(row));
-  $('card-open').hidden = !(step === 0 && all.length);
-  if (step === 0) {
-    const r = report!;
-    $('number').textContent = num(r.cut + r.late);
-    $('number').classList.toggle('hot', r.cut + r.late > 0);
-    $('meaning').textContent = r.cut + r.late
-      ? [r.cut && `${num(r.cut)} with no route within the limits`, r.late && `${num(r.late)} reached 3 or more minutes later`].filter(Boolean).join(', ') + '.'
-      : `No home here is cut off or 3 or more minutes slower for this truck.`;
-    $('hardest').textContent = r.cut + r.late ? '' : 'Try a heavier truck or another county.';
-    $('note').textContent = r.late ? `Across assumed driving speeds, the slower count runs from ${num(r.range[0])} to ${num(r.range[1])}.` : '';
-    $('answer').setAttribute('aria-busy', 'false');
-  } else {
-    $('note').textContent = all.length
-      ? 'Ordered by homes reconnected, then homes no longer late. Repair costs are not considered.'
-      : `No single repair here would give any home its route or 3 minutes back for this truck.`;
-  }
-  pick('');
+function showFixes(list: Fix[]) {
+  $('fix-list').replaceChildren(...(list.length ? list.map((f) => {
+    const button = el('button');
+    button.type = 'button';
+    const what = f.reconnected ? `${homes(f.reconnected)} get a legal way back` : `${homes(f.fewerLate)} no longer 3+ minutes slower`;
+    button.append(el('strong', where(bridge(f.id))), el('span', what, 'good'));
+    button.addEventListener('click', () => pick(f.id));
+    const li = el('li');
+    li.append(button);
+    return li;
+  }) : [el('li', 'No single repair would help this truck.')]));
+  $('fixes').hidden = false;
+  $('fixes').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-/** The third step: whichever of the two states is switched on. */
-function draw() {
-  $('state-a').setAttribute('aria-pressed', String(!flipped));
-  $('state-b').setAttribute('aria-pressed', String(flipped));
-  if (step !== 2 || !result) return;
-  const r = result, b = find(WHAT_IF.id);
-  document.querySelector('.panel')!.classList.add('ready');
-
-  const slower = flipped ? r.lateB - r.lateA : 0;
-  const cut = flipped ? r.cutB - r.cutA : 0;
-  const onlyCut = slower === 0 && cut > 0;
-  $('number').textContent = num(onlyCut ? cut : slower);
-  $('number').classList.toggle('hot', slower > 0 || cut > 0);
-  $('meaning').textContent = onlyCut
-    ? `${cut === 1 ? 'home is' : 'homes are'} left with no route for the ${spec.name} truck.`
-    : `more homes 3 or more minutes slower to reach.${cut ? ` ${homes(cut)} more with no route.` : ''}`;
-
-  const w = r.worst;
-  let hardest = '';
-  if (r.overToday) hardest = `The ${spec.name} truck is already too heavy for this bridge today, so a new sign changes nothing for it.`;
-  else if (!w) hardest = flipped ? `The ${spec.name} truck has another way just as quick.` : '';
-  else if (flipped) {
-    hardest = isFinite(w.after)
-      ? `Home with the largest added delay: ${w.before.toFixed(1)} minutes becomes ${w.after.toFixed(1)}.`
-      : `The hardest hit home was ${w.before.toFixed(1)} minutes away. Now the truck cannot reach it.`;
-  } else hardest = `Today, that truck reaches the home shown in ${w.before.toFixed(1)} minutes.`;
-  $('hardest').textContent = hardest;
-  $('note').textContent = slower > 0 ? `${num(r.range[0])} to ${num(r.range[1])} homes across assumed driving speeds.` : '';
-
-  // Dots are only the homes the switch changes, so they match the number.
-  const changed = r.delayB.map((d, h) => {
-    const was = r.delayA[h];
-    if (!flipped || was === Infinity) return 0;
-    return (d >= 3 && was < 3) || (d >= 1 && was < 1) ? d : 0;
-  });
-  const around: [number, number][] = [];
-  r.delayB.forEach((d, h) => {
-    if (d >= 3 && r.delayA[h] < 3) around.push([county.homes[h * 5 + 2] / 1e5, county.homes[h * 5 + 3] / 1e5]);
-  });
-
-  map.show({
-    delay: changed,
-    marks: [{ bridge: b, badge: flipped ? String(WHAT_IF_TONS) : '' }],
-    focus: b,
-    usual: w?.routeA ?? [],
-    detour: flipped && w ? w.routeB : [],
-    home: w?.home ?? null,
-    // Frame every home the switch can change, so flipping does not move the map.
-    around: w ? [...around, ...w.routeB.map((e): [number, number] => [county.nodes[county.u[e] * 2] / 1e5, county.nodes[county.u[e] * 2 + 1] / 1e5])] : around,
-    key: `2 ${spec.id}`,
-  });
-  $('answer').setAttribute('aria-busy', 'false');
-}
-
-function flip(to = !flipped) {
-  flipped = to;
-  draw();
-}
-
-/** A page for the station wall: what the list says, with where the homes are. */
+/** A page for the station wall: each area and how to get there. */
 function openCard() {
-  if (!report) return;
-  $('sheet-title').textContent = `Water truck run card: ${county.name} County, Wisconsin`;
-  $('sheet-sub').textContent = `${spec.name} truck, ${spec.tons} tons loaded. Homes it cannot reach, or reaches 3 or more minutes later, under the state’s listed limits.`;
+  if (!found) return;
+  $('sheet-title').textContent = `Water truck run card: ${fullName()}`;
+  $('sheet-sub').textContent = `For ${truckName()}. Homes it cannot legally reach, or reaches 3 or more minutes later.`;
   const cell = (text: string, small = '') => {
-    const td = document.createElement('td');
-    td.textContent = text;
-    if (small) {
-      const s = document.createElement('small');
-      s.textContent = small;
-      td.append(s);
-    }
+    const td = el('td', text);
+    if (small) td.append(el('small', small));
     return td;
   };
-  $('sheet-rows').replaceChildren(...report.rows.map((r) => {
-    const b = find(r.id);
-    const tr = document.createElement('tr');
+  $('sheet-rows').replaceChildren(...found.areas.map((a) => {
+    const b = bridge(a.id);
+    const tr = el('tr');
+    const way = a.alternate.legs.map((l) => `${l.road} ${distance(l.metres)}`).join(', ');
     tr.append(
-      cell(where(b), `${b.lat.toFixed(5)}, ${b.lon.toFixed(5)}`),
-      cell(effect(r), r.station),
-      cell(r.upTo > 0 ? `${r.upTo} tons` : 'Closed'),
-      cell(r.roads.slice(0, 6).join(', ') || 'Unnamed roads', r.roads.length > 6 ? `and ${r.roads.length - 6} more` : ''),
+      cell(where(b), `${limit(b)}. ${b.lat.toFixed(5)}, ${b.lon.toFixed(5)}`),
+      cell(minutesText(a), a.roads.slice(0, 6).join(', ')),
+      cell(`From ${a.alternate.station}: ${way}.`, a.short ? `No legal road in. Homes are ${shortfall(a.short)} past the stopping point, by road.` : ''),
     );
     return tr;
   }));
-  $('sheet-foot').textContent = `Planning estimate from public data (bridge list retrieved ${county.retrieved}), not checked by any fire department. Station named is the quickest on the map with no limits, not necessarily the one assigned. Confirm signs and routes before relying on this.`;
+  $('sheet-foot').textContent = `${source()} Planning estimate from public data, not checked by any fire department. The station named is the quickest on the map, not necessarily the one assigned. Confirm signs and routes before relying on this.`;
   $('sheet').hidden = false;
   $('card-print').focus();
 }
@@ -297,31 +231,23 @@ function closeCard() {
   $('card-open').focus();
 }
 
-function go(to: number) {
-  step = Math.max(0, Math.min(2, to));
-  flipped = false;
-  for (const el of $('steps').querySelectorAll('button')) el.setAttribute('aria-current', String(Number(el.dataset.step) === step));
-  $<HTMLButtonElement>('prev').disabled = step === 0;
-  $<HTMLButtonElement>('next').disabled = step === 2;
-  document.querySelector<HTMLElement>('.panel')!.dataset.step = String(step);
-  $('counties').hidden = step === 2;
-  $('flip').hidden = step !== 2;
-  $('answer').hidden = step === 1;
-  refresh();
-}
-
-worker.onmessage = (e) => {
-  const msg = e.data;
-  if (msg.seq !== seq) return;
-  if (msg.kind === 'scenario') {
-    result = msg.result;
-    draw();
-  } else {
-    if (msg.kind === 'today') report = msg.result;
-    else fixes = msg.result;
-    showList();
+function options() {
+  const groups = new Map<string, HTMLOptGroupElement>();
+  const sorted = [...places].sort((a, b) => STATES[a.state].localeCompare(STATES[b.state]) || a.label.localeCompare(b.label));
+  for (const p of sorted) {
+    let group = groups.get(p.state);
+    if (!group) {
+      group = el('optgroup');
+      group.label = STATES[p.state];
+      groups.set(p.state, group);
+    }
+    const [cut, late] = p.results[spec.id] ?? [];
+    const note = cut ? `: ${homes(cut)} cut off` : late ? `: ${homes(late)} slower` : cut === 0 ? ': nothing cut off' : '';
+    group.append(new Option(`${p.label}, ${p.state}${note}`, p.fips));
   }
-};
+  $('county').replaceChildren(...groups.values());
+  $<HTMLSelectElement>('county').value = fips;
+}
 
 function useTruck(t: TruckSpec) {
   spec = t;
@@ -329,29 +255,36 @@ function useTruck(t: TruckSpec) {
   applyTheme(document.documentElement, t);
   $('pick-name').textContent = t.name;
   $('pick-tons').textContent = `${t.tons} tons`;
-  $<HTMLImageElement>('pick-img').src = garage.thumb(t);
-  const was = flipped;
-  go(step);
-  flipped = was;
+  $<HTMLImageElement>('pick-img').src = garage.thumb(t.id === 'own' ? TRUCKS[t.rear - 1] : t);
+  options();
+  refresh();
 }
 
-for (const [fips, name] of COUNTIES) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.dataset.fips = fips;
-  button.textContent = name;
-  button.addEventListener('click', () => {
-    home = fips;
-    refresh();
-  });
-  $('counties').append(button);
-}
-$('state-a').addEventListener('click', () => flip(false));
-$('state-b').addEventListener('click', () => flip(true));
-for (const el of $('steps').querySelectorAll('button')) el.addEventListener('click', () => go(Number(el.dataset.step)));
-$('prev').addEventListener('click', () => go(step - 1));
-$('next').addEventListener('click', () => go(step + 1));
-$('pick').addEventListener('click', () => garage.open(spec));
+worker.onmessage = (e) => {
+  const msg = e.data;
+  if (msg.seq !== seq) return;
+  if (msg.kind === 'fix') return showFixes(msg.result);
+  found = msg.result;
+  $('panel').classList.remove('busy');
+  overview();
+  pick('');
+};
+
+$('county').addEventListener('change', () => {
+  fips = $<HTMLSelectElement>('county').value;
+  refresh();
+});
+$('back').addEventListener('click', () => pick(''));
+$('fix-open').addEventListener('click', () => worker.postMessage({ seq, county, truck, kind: 'fix' }));
+$('pick').addEventListener('click', () => garage.open(spec.id === 'own' ? TRUCKS[spec.rear - 1] : spec));
+$('own').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const tons = Number($<HTMLInputElement>('own-tons').value);
+  if (!(tons >= 2 && tons <= 80)) return;
+  const rear = $<HTMLSelectElement>('own-axles').value === '3' ? 2 : 1;
+  $<HTMLDialogElement>('garage').close();
+  useTruck({ ...TRUCKS[rear - 1], id: 'own', name: 'Your truck', tons, rear });
+});
 $('card-open').addEventListener('click', openCard);
 $('card-close').addEventListener('click', closeCard);
 $('card-print').addEventListener('click', () => print());
@@ -360,21 +293,22 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeCard();
     return;
   }
-  if ($<HTMLDialogElement>('garage').open || e.metaKey || e.ctrlKey || e.altKey) return;
-  const onMap = $('map').contains(document.activeElement);
-  if (onMap) return;
-  if (e.key === 'ArrowRight') go(step + 1);
-  else if (e.key === 'ArrowLeft') go(step - 1);
-  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && step !== 2 && rows().length) {
-    e.preventDefault();
-    const all = rows(), i = all.findIndex((r) => r.id === picked);
-    const next = e.key === 'ArrowDown' ? Math.min(all.length - 1, i + 1) : Math.max(-1, i - 1);
-    pick(next < 0 ? '' : all[next].id);
-  } else if (e.key === ' ' && step === 2 && !(document.activeElement instanceof HTMLButtonElement)) {
-    e.preventDefault();
-    flip();
+  const target = e.target as HTMLElement;
+  if ($<HTMLDialogElement>('garage').open || e.metaKey || e.ctrlKey || e.altKey || target.matches('select, input') || $('map').contains(target)) return;
+  const areas = found?.areas ?? [];
+  if (e.key === 'Escape') pick('');
+  else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && areas.length) {
+    const i = areas.findIndex((a) => a.id === picked);
+    const next = e.key === 'ArrowRight' ? Math.min(areas.length - 1, i + 1) : Math.max(-1, i - 1);
+    pick(next < 0 ? '' : areas[next].id);
   }
 });
 
 const garage = await createGarage(useTruck);
+try {
+  places = await (await fetch('./data/index.json')).json();
+} catch {
+  $('title').textContent = 'The county list did not load. Reload the page.';
+  throw new Error('county list missing');
+}
 useTruck(spec);

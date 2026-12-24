@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Detour</title>
-  <meta name="description" content="Where bridge limits keep a loaded fire water truck from reaching homes, and which repair would help most.">
+  <meta name="description" content="Choose a county and a fire water truck: see the areas it cannot legally reach, the bridge causing it, and the other way in.">
   <script type="module" src="/src/main.ts"></script>
 </head>
 <body class="app">
@@ -12,46 +12,45 @@
 
   <header class="bar">
     <h1 class="word">Detour</h1>
-    <nav id="steps" aria-label="Steps">
-      <button type="button" data-step="0">Today</button>
-      <button type="button" data-step="1">Fix first</button>
-      <button type="button" data-step="2" class="aside">What if a limit drops?</button>
-    </nav>
+    <label class="choose"><span>1. County</span><select id="county"></select></label>
     <button type="button" id="pick" class="chip truck">
       <img id="pick-img" alt="">
       <span><strong id="pick-name">Brule</strong><small id="pick-tons">20.4 tons</small></span>
-      <em>Change truck</em>
+      <em>2. Choose truck</em>
     </button>
   </header>
 
-  <aside class="panel">
-    <section>
-      <h2 id="title" aria-live="polite">Loading…</h2>
-      <p id="lead" class="sub"></p>
-      <div id="counties" class="counties" role="group" aria-label="County"></div>
-
-      <div id="flip" class="flip" role="group" aria-label="Bridge limit">
-        <button type="button" id="state-a" aria-pressed="true"></button>
-        <button type="button" id="state-b" aria-pressed="false"></button>
+  <aside class="panel" id="panel">
+    <section id="scroll">
+      <div id="overview">
+        <h2 id="title" aria-live="polite">Loading…</h2>
+        <p id="lead" class="sub"></p>
+        <ol id="areas" class="rows"></ol>
+        <div id="actions" class="actions" hidden>
+          <button type="button" id="card-open">Print run card</button>
+          <button type="button" id="fix-open" class="link">Which bridge to repair first?</button>
+        </div>
+        <div id="fixes" hidden>
+          <h3>Repair first</h3>
+          <ol id="fix-list" class="rows"></ol>
+          <p class="sub small">Each repaired on its own. Cost and bridge condition are not considered.</p>
+        </div>
       </div>
 
-      <div id="answer" aria-live="polite">
-        <p class="big"><span id="number">0</span></p>
-        <p id="meaning"></p>
-        <p id="hardest" class="sub"></p>
-      </div>
-
-      <ol id="bridges"></ol>
-      <p id="note" class="sub small"></p>
-      <div class="actions">
-        <button type="button" id="card-open">Print run card</button>
+      <div id="detail" hidden>
+        <button type="button" id="back" class="link">&larr; All areas</button>
+        <h2 id="d-name"></h2>
+        <p id="d-count"></p>
+        <p id="d-limit" class="sub"></p>
+        <div class="way">
+          <p><strong id="d-alt-title"></strong><span id="d-alt-time"></span></p>
+          <p id="d-alt-note" class="sub"></p>
+          <div id="d-steps"></div>
+        </div>
+        <p id="d-streets" class="sub small"></p>
         <a id="satellite" target="_blank" rel="noreferrer">See the bridge from above</a>
       </div>
     </section>
-    <div class="nav">
-      <button type="button" id="prev">&larr; Back</button>
-      <button type="button" id="next">Next &rarr;</button>
-    </div>
     <footer>
       <span id="source"></span>
       <a href="./method.html">How this works</a>
@@ -59,12 +58,11 @@
   </aside>
 
   <ul class="key">
-    <li><i class="k-sign">13</i>Limit in tons</li>
-    <li><i class="k-cut"></i>No route</li>
-    <li><i class="k-slow"></i>3+ minutes slower</li>
-    <li><i class="k-late"></i>1 to 3 minutes slower</li>
-    <li><i class="line-before"></i>Usual way</li>
-    <li><i class="line-after"></i>Detour</li>
+    <li><i class="k-area cut"></i>No legal way</li>
+    <li><i class="k-area late"></i>3+ minutes slower</li>
+    <li><i class="k-sign">8</i>Limit in tons</li>
+    <li><i class="line-alt"></i>Way the truck can go</li>
+    <li><i class="line-usual"></i>Usual way, too heavy</li>
   </ul>
 
   <div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
@@ -76,7 +74,7 @@
       <h2 id="sheet-title"></h2>
       <p id="sheet-sub"></p>
       <table>
-        <thead><tr><th>Limited bridge</th><th>Homes behind it</th><th>Usual way open to</th><th>Home streets</th></tr></thead>
+        <thead><tr><th>Limited bridge</th><th>Homes behind it</th><th>Way to take</th></tr></thead>
         <tbody id="sheet-rows"></tbody>
       </table>
       <p id="sheet-foot"></p>
@@ -103,6 +101,12 @@
       </dl>
       <button type="button" id="g-use">Use this truck</button>
       <a id="g-source" target="_blank" rel="noreferrer">Source for the weight</a>
+      <form id="own">
+        <span>Or your own:</span>
+        <input id="own-tons" type="number" min="2" max="80" step="0.1" required placeholder="loaded tons" aria-label="Loaded weight in tons">
+        <select id="own-axles" aria-label="Number of axles"><option value="2">2 axles</option><option value="3">3 axles</option></select>
+        <button type="submit">Use it</button>
+      </form>
     </div>
     <div id="strip" class="g-strip"></div>
   </dialog>

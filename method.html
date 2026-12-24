@@ -11,22 +11,24 @@
     <p><a href="./">Back to the map</a></p>
     <h1>Method and limits</h1>
     <h2>The question</h2>
-    <p>A fire department in the country often carries its water to the fire, and a loaded water truck can weigh more than a small bridge allows. Detour asks which homes that truck cannot reach, or reaches late, under the limits listed today, and which bridge repair would help most. It also lets you lower one limit: in July 2026 Elsmere, Kentucky cut a bridge from 27 to 13 tons, and its fire chief said the department’s apparatus could not cross (<a href="https://www.fox19.com/2026/07/24/firefighter-fear-response-time-impacts-after-elsmere-bridge-has-weight-limit-slashed/">Fox19</a>). Elsmere is not modelled here.</p>
-    <h2>Where the limits come from</h2>
-    <p>Four Wisconsin counties (Barron, Buffalo, Trempealeau, Vernon), using the state’s <a href="https://dotmaps.wi.gov/arcgis/rest/services/agohub/WEIGHT_RESTRICTED_BRIDGES/MapServer/0">list of weight restricted bridges</a>. Some are posted signs. Others are emergency-vehicle limits that appear in the state’s online map and may have no sign at the bridge. Wisconsin’s <a href="https://wisconsindot.gov/dtsdManuals/strct/policies/inspection/EV_Bridge_Weight_Limit_Bulletin.pdf">bulletin</a> says emergency operators should also follow standard gross weight signs.</p>
+    <p>Where there are no hydrants, firefighters drive water to the fire, and a loaded water truck can weigh more than a bridge allows. Detour asks, for one county and one truck: which homes can it not legally reach, or reach 3 or more minutes later, which bridge causes that, and which way can it go instead?</p>
+    <h2>Where the bridge limits come from</h2>
+    <ul>
+      <li><strong>Four Wisconsin counties</strong> (Barron, Buffalo, Trempealeau, Vernon) use the state’s <a href="https://dotmaps.wi.gov/arcgis/rest/services/agohub/WEIGHT_RESTRICTED_BRIDGES/MapServer/0">list of weight restricted bridges</a>. Some are posted signs, others are emergency-vehicle limits that may have no sign at the bridge (<a href="https://wisconsindot.gov/dtsdManuals/strct/policies/inspection/EV_Bridge_Weight_Limit_Bulletin.pdf">state bulletin</a>).</li>
+      <li><strong>Every other county</strong> uses the federal <a href="https://www.fhwa.dot.gov/bridge/nbi.cfm">National Bridge Inventory</a>. It says which bridges are posted but not what the sign says. The limit shown is <strong>estimated</strong> from the bridge’s operating rating, the higher of its two load ratings, so the site is more likely to miss a restriction than to invent one. Check the sign before acting.</li>
+    </ul>
     <h2>The calculation</h2>
     <ol>
       <li>Roads in and around each county come from OpenStreetMap and are joined into a graph.</li>
       <li>Each restricted bridge is matched to the nearest road within 80 metres, preferring a matching road name.</li>
       <li>A shortest-time search starts from every fire station at once.</li>
       <li>It runs with no limits, then with the bridges too weak for the truck removed. The difference is the delay.</li>
-      <li>A home with no route, or 3 or more minutes slower, is listed under the limited bridge nearest to it on the quickest way there.</li>
-      <li>“Open to trucks up to” is the lightest limit among the limited bridges on those ways, turned into a loaded truck weight.</li>
-      <li>“Fix first” removes one limit at a time and counts again: homes that get a route back first, then homes no longer late. Cost and bridge condition are not considered.</li>
+      <li>A home with no legal way, or 3 or more minutes slower, is grouped under the limited bridge nearest to it on the quickest way there. The shading covers the ground around those homes.</li>
+      <li>For a slower area the alternate way is the quickest legal route. For a cut off area there is none, so it shows the way to the last point on the usual road the truck can legally get to, and the road distance left from there.</li>
+      <li>“Which bridge to repair first” removes one limit at a time and counts again. Cost and bridge condition are not considered.</li>
     </ol>
     <h2>What is assumed</h2>
     <ul>
-      <li>On the “what if” step the 13-ton limit is hypothetical. Nobody has proposed it for the bridge shown.</li>
       <li>Speeds by road type, from 8 mph on tracks to 60 mph on motorways. They are not measured, and turnout time is not included. The ranges shown come from running them 0.8 and 1.25 times as fast.</li>
       <li>A truck is over a sign when its gross weight exceeds the number. For emergency-vehicle limits, axle loads are estimated: 66% of gross on a single rear axle, or 70% on a tandem.</li>
       <li>Truck weights are published “weight with water” figures for tenders built for other Wisconsin towns, from <a href="https://www.customfire.com/trucks/brules-tender-pumper/">CustomFIRE</a>. They are not the trucks these counties own. The 43-ton figure is the <a href="https://www.fhwa.dot.gov/bridge/loadrating/fast1410_qa.pdf">federal EV3 rating vehicle</a>.</li>
@@ -34,7 +36,7 @@
     <h2>Where it is weak</h2>
     <ul>
       <li>No fire department has checked any result, or told us it lacks this list. Crews may already know these roads. This is a planning screen, not dispatch advice.</li>
-      <li>Some “no route” results turn on a fraction of a ton: a 20-ton sign stops a 20.4-ton truck, which would pass with slightly less water.</li>
+      <li>Some “no route” results turn on a fraction of a ton: a 20-ton sign stops a 20.4-ton truck, which would pass with slightly less water. Directions are road names and distances, with no turn-by-turn or check of width, gravel, grades or turning room.</li>
       <li>“Homes” are residential building outlines over 800 square feet from FEMA USA Structures. Some are garages or sheds.</li>
       <li>Which station covers which address, mutual aid rules and what each department owns are ignored.</li>
       <li>Missing or wrong roads in OpenStreetMap can invent a detour or hide one. Routes have not been checked on the ground.</li>
@@ -44,12 +46,13 @@
     <ul>
       <li>Wisconsin Department of Transportation, which already publishes a map of these restricted bridges. Its data is provided <a href="https://wisconsindot.gov/Documents/doing-bus/gis/WisDOT-GIS-Data-Legal-062021.pdf">as is</a>.</li>
       <li>Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. The road files here are a derived database under the same licence.</li>
+      <li>Federal Highway Administration National Bridge Inventory.</li>
       <li><a href="https://carto.nationalmap.gov/arcgis/rest/services/structures/MapServer/51">USGS fire stations</a>, <a href="https://gis-fema.hub.arcgis.com/pages/usa-structures">FEMA USA Structures</a>, <a href="https://tigerweb.geo.census.gov/">US Census county boundaries</a>.</li>
       <li>Background map: <a href="https://openfreemap.org/">OpenFreeMap</a>, © OpenMapTiles.</li>
       <li>MapLibre GL JS, Three.js; Inter and Barlow typefaces.</li>
     </ul>
     <h2>Where it came from</h2>
-    <p>Detour was built in December 2026 from the routing and data code of Posted, an earlier project by the same author from the same month, which is also being entered in the Smart Infrastructure &amp; Urban Innovation Challenge. New in Detour: the list of affected homes by bridge, the weight each way is open to, the printable run card, the lower-limit what-if and the new screen. The repair ranking comes from Posted.</p>
+    <p>Detour was built in December 2026 from the routing and data code of Posted, an earlier project by the same author from the same month, which is also being entered in the Smart Infrastructure &amp; Urban Innovation Challenge. The county data and the repair ranking come from Posted. New in Detour: unreachable areas grouped by bridge and shaded, the alternate way with directions, your own truck weight, the printable run card and the new screen.</p>
     <h2>AI use</h2>
     <p>The code, data processing and most of the text were written with Claude Code, an AI coding assistant, which also helped choose the idea. The routing is ordinary shortest-path search; no model predicts anything.</p>
   </main>

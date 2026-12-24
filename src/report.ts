@@ -1,7 +1,8 @@
-// Under today's limits: which bridges leave homes waiting, and which repair would help most. No browser APIs.
+// Under today's limits: which areas a truck cannot reach, the way it can go instead, and which repair would help most.
+// No browser APIs.
 import {
-  delays, dijkstra, edgesOver, homeTimes, isOver, postedTons, rankRepairs, routeTo, LATE_MIN,
-  type Bridge, type Graph, type Run, type Truck,
+  delays, dijkstra, edgesOver, homeTimes, isOver, postedTons, rankRepairs, reach, routeTo, LATE_MIN,
+  type Bridge, type County, type Graph, type Run, type Truck,
 } from './engine.ts';
 
 /** Heaviest truck of this axle layout that may cross, in tons. 0 if closed. */
@@ -13,48 +14,94 @@ export function maxTons(b: Bridge, t: Truck): number {
   return Math.floor(Math.min(axle, b.gross ?? Infinity) * 10) / 10;
 }
 
-export type View = {
-  homes: number[]; // home points this row is about
-  delay: number[]; // extra minutes today for each of them, Infinity if no route
-  usual: number[]; detour: number[]; // road edges to the hardest hit one, without and with the limits
-  home: [number, number];
-  before: number; after: number; // minutes to that home
-  station: string;
-};
+/** Metres between two [lon, lat] points; close enough over a county. */
+export function metres(a: [number, number], b: [number, number]): number {
+  const k = Math.cos((a[1] * Math.PI) / 180);
+  return Math.hypot((a[0] - b[0]) * 111320 * k, (a[1] - b[1]) * 110540);
+}
 
-export type Row = View & {
+
+function edgeMetres(c: County, e: number): number {
+  const d = c.geom[e];
+  let x = d[0], y = d[1], total = 0;
+  for (let i = 2; i < d.length; i += 2) {
+    total += metres([x / 1e5, y / 1e5], [(x + d[i]) / 1e5, (y + d[i + 1]) / 1e5]);
+    x += d[i];
+    y += d[i + 1];
+  }
+  return total;
+}
+
+export type Leg = { road: string; metres: number };
+
+/** Road by road from the station out. Edges arrive from the far end back to the station. */
+function legs(c: County, edges: number[]): Leg[] {
+  const out: Leg[] = [];
+  for (let i = edges.length - 1; i >= 0; i--) {
+    const e = edges[i];
+    const road = (c.names[c.nameId[e]] || '').replace(/;/g, ' / ');
+    const m = edgeMetres(c, e);
+    const last = out[out.length - 1];
+    // Short unnamed connectors are part of the road before them.
+    if (last && (last.road === road || (!road && m < 80))) last.metres += m;
+    else out.push({ road, metres: m });
+  }
+  return out.map((l) => ({ road: l.road || 'unnamed road', metres: Math.round(l.metres) }));
+}
+
+export type Way = { edges: number[]; legs: Leg[]; minutes: number; station: string };
+
+export type Area = {
   id: string; // the limited bridge
-  cut: number; late: number; worst: number; // homes with no route, homes 3+ minutes slower, most minutes added to those
+  homes: number[]; // home points behind it
+  cut: number; late: number; // homes with no legal way, homes 3+ minutes slower
   upTo: number; // heaviest truck that may still go the usual way to all of them
   roads: string[]; // names of the roads the homes are on
+  usual: Way; // quickest way with no limits, to the hardest hit home
+  alternate: Way; // the way this truck may drive; if homes are cut off, to where it has to stop
+  short: [number, number] | null; // metres of road from where it has to stop to the cut off homes: least, most
 };
 
-export type Today = { rows: Row[]; cut: number; late: number; range: [number, number] };
+export type Report = { areas: Area[]; cut: number; late: number };
 
-export type Fix = View & { id: string; reconnected: number; fewerLate: number };
+/**
+ * The last place on the usual way to a home that this truck can still legally get to, and the metres of road from
+ * there to the home. That is where it has to stop, and hose or a lighter truck takes over.
+ */
+function stop(g: Graph, open: Run, shut: Run, home: number): { node: number; metres: number } {
+  const c = g.county, e = c.homes[home * 5], f = c.homes[home * 5 + 1] / 1000;
+  let { node } = reach(g, open, home, new Set());
+  let metres = edgeMetres(c, e) * (node === c.u[e] ? f : 1 - f);
+  while (shut.dist[node] === Infinity && open.from[node] >= 0) {
+    metres += edgeMetres(c, open.via[node]);
+    node = open.from[node];
+  }
+  return { node, metres };
+}
 
-const at = (g: Graph, h: number): [number, number] => [g.county.homes[h * 5 + 2] / 1e5, g.county.homes[h * 5 + 3] / 1e5];
-
-/** The routes to whichever of these homes has the most to lose. */
-function view(g: Graph, base: Float64Array, open: Run, shut: Run, blocked: Set<number>, homes: number[], delay: Float32Array): View {
-  const weight = (h: number) => (delay[h] === Infinity ? 1e6 + g.units[h] : delay[h]);
-  const worst = homes.reduce((a, b) => (weight(b) > weight(a) ? b : a));
-  const usual = routeTo(g, open, worst, new Set()), detour = routeTo(g, shut, worst, blocked);
+function toNode(g: Graph, run: Run, node: number): Way {
+  const edges: number[] = [];
+  const minutes = run.dist[node] / 1000;
+  while (run.from[node] >= 0) {
+    edges.push(run.via[node]);
+    node = run.from[node];
+  }
   return {
-    homes, delay: homes.map((h) => delay[h]),
-    usual: usual.edges, detour: detour.edges,
-    home: at(g, worst),
-    before: base[worst] / 1000,
-    after: base[worst] / 1000 + delay[worst],
-    station: usual.station,
+    edges, legs: legs(g.county, edges), minutes,
+    station: g.county.stations.find((s) => s.node === node)?.name ?? 'Fire station',
   };
 }
 
+function toHome(g: Graph, run: Run, home: number, blocked: Set<number>): Way {
+  const { edges, station } = routeTo(g, run, home, blocked);
+  return { edges, legs: legs(g.county, edges), minutes: reach(g, run, home, blocked).time / 1000, station };
+}
+
 /**
- * Each home with no route, or 3 or more minutes slower, is listed under the limited bridge nearest to it on the
+ * Each home with no legal way, or 3 or more minutes slower, is listed under the limited bridge nearest to it on the
  * quickest way there. A home can only be slower if that way crosses a bridge the truck may not use.
  */
-export function today(g: Graph, base: Float64Array, truck: Truck): Today {
+export function report(g: Graph, base: Float64Array, truck: Truck): Report {
   const c = g.county, none = new Set<number>();
   const blocked = edgesOver(c, truck);
   const open = dijkstra(g, none), shut = dijkstra(g, blocked);
@@ -74,50 +121,48 @@ export function today(g: Graph, base: Float64Array, truck: Truck): Today {
     groups.set(limited[0].id, got);
   }
 
-  const rows: Row[] = [...groups].map(([id, { homes, upTo }]) => {
-    let cut = 0, late = 0, worst = 0;
+  const areas: Area[] = [...groups].map(([id, { homes, upTo }]) => {
+    let cut = 0, late = 0, worst = -1, far = -1;
+    let short: [number, number] | null = null;
+    let end = { node: -1, metres: 0 };
     const roads = new Set<string>();
     for (const h of homes) {
       const d = delay[h];
-      if (d === Infinity) cut += g.units[h];
-      else {
+      if (d === Infinity) {
+        cut += g.units[h];
+        const at = stop(g, open, shut, h);
+        short = short ? [Math.min(short[0], at.metres), Math.max(short[1], at.metres)] : [at.metres, at.metres];
+        // Show the way towards the home that is left furthest away.
+        if (at.metres > far) {
+          far = at.metres;
+          end = at;
+          worst = h;
+        }
+      } else {
         late += g.units[h];
-        worst = Math.max(worst, d);
+        if (!cut && (worst < 0 || d > delay[worst])) worst = h;
       }
       const name = c.names[c.nameId[c.homes[h * 5]]];
       if (name) roads.add(name);
     }
-    return { id, cut, late, worst, upTo, roads: [...roads].sort(), ...view(g, base, open, shut, blocked, homes, delay) };
+    const alternate = cut ? toNode(g, shut, end.node) : toHome(g, shut, worst, blocked);
+    return {
+      id, homes, cut, late, upTo, roads: [...roads].sort(),
+      usual: toHome(g, open, worst, none),
+      alternate,
+      short,
+    };
   }).sort((a, b) => b.cut - a.cut || b.late - a.late);
 
-  // Delay scales with 1/speed, so a speed change is the same as moving the 3 minute line.
-  const extra = [0.8, 1.25].map((speed) => {
-    let n = 0;
-    for (let h = 0; h < g.homeCount; h++) if (delay[h] !== Infinity && delay[h] >= LATE_MIN * speed) n += g.units[h];
-    return n;
-  });
-  return {
-    rows,
-    cut: rows.reduce((n, r) => n + r.cut, 0),
-    late: rows.reduce((n, r) => n + r.late, 0),
-    range: [Math.min(...extra), Math.max(...extra)],
-  };
+  return { areas, cut: areas.reduce((n, a) => n + a.cut, 0), late: areas.reduce((n, a) => n + a.late, 0) };
 }
 
-/** The repairs that would give the most homes their route or their minutes back, each on its own. */
+export type Fix = { id: string; reconnected: number; fewerLate: number };
+
+/** The repairs that would give the most homes a legal way, or their minutes, back, each on its own. */
 export function fixFirst(g: Graph, base: Float64Array, truck: Truck, top = 5): Fix[] {
-  const c = g.county, none = new Set<number>();
-  const blocked = edgesOver(c, truck);
-  const open = dijkstra(g, none), shut = dijkstra(g, blocked);
-  const delay = delays(base, homeTimes(g, shut, blocked));
   return rankRepairs(g, truck, base)
     .filter((r) => r.reconnected > 0 || r.fewerLate > 0)
     .slice(0, top)
-    .map((r) => {
-      const repaired = edgesOver({ ...c, bridges: c.bridges.filter((b) => b.id !== r.id) }, truck);
-      const next = delays(base, homeTimes(g, dijkstra(g, repaired), repaired));
-      const helped: number[] = [];
-      for (let h = 0; h < g.homeCount; h++) if (delay[h] >= LATE_MIN && next[h] < LATE_MIN) helped.push(h);
-      return { id: r.id, reconnected: r.reconnected, fewerLate: r.fewerLate, ...view(g, base, open, shut, blocked, helped.length ? helped : [0], delay) };
-    });
+    .map(({ id, reconnected, fewerLate }) => ({ id, reconnected, fewerLate }));
 }
