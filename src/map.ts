@@ -91,7 +91,8 @@ export async function createMap(container: HTMLElement, onBridge: (id: string) =
       map.once('styledata', finish);
       map.setStyle({ version: 8, sources: {}, layers: [{ id: 'land', type: 'background', paint: { 'background-color': '#f3f3f1' } }] }, { diff: false, transformStyle: undefined });
     }, 12000);
-    map.once('load', finish);
+    // The style is enough to draw our layers on; waiting for every tile held the whole page back.
+    map.once('style.load', finish);
   });
   const font = ['Noto Sans Bold'];
   const hasText = Boolean(map.getStyle().glyphs);
